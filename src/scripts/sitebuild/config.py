@@ -13,6 +13,12 @@ OG_IMAGE_PATH = "/assets/images/og/og-cover.png"
 
 LANG_DEFAULT = "en"
 
+# The site ships a single English edition: chrome (nav, buttons, footer) is
+# always English, even on an article written in another language. A post's own
+# `lang` only affects the document language (`<html lang>`, og:locale) and the
+# reading-time estimate.
+CHROME_LANG = LANG_DEFAULT
+
 UI: Dict[str, Dict[str, str]] = {
     "en": {
         "home": "Home",

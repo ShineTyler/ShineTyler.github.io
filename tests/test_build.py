@@ -24,6 +24,7 @@ from sitebuild.render import (  # noqa: E402
     render_collection_page,
     render_home,
     render_post_page,
+    render_project_page,
     shell_html,
     site_footer,
     site_header,
@@ -151,9 +152,17 @@ class PlainTextHelperTests(unittest.TestCase):
         self.assertEqual(reading_time(words, "en"), "3 min read")
 
     def test_reading_time_chinese(self):
-        body = "采样定理给出了回答。" * 200  # 2000 CJK chars
+        body = "采样定理给出了回答。" * 200  # 1800 CJK chars
         self.assertIn("分钟", reading_time(body, "zh-CN"))
         self.assertNotEqual(reading_time(body, "zh-CN"), "1 分钟")
+
+    def test_reading_time_uses_cjk_rate_with_english_unit(self):
+        # Chinese content on an English-language page: the estimate follows the
+        # text (CJK rate), the unit stays English like the rest of the chrome.
+        body = "采样定理给出了回答。" * 200
+        estimate = reading_time(body, "en")
+        self.assertIn("min read", estimate)
+        self.assertNotEqual(estimate, "1 min read")
 
 
 class BilingualTests(unittest.TestCase):
@@ -241,6 +250,43 @@ class RendererTests(unittest.TestCase):
         html = render_post_page(self.site, self.home_zh, post)
         self.assertIn("katex.min.js", html)
         self.assertIn('<html lang="zh-CN">', html)
+
+    def test_chinese_post_keeps_english_chrome(self):
+        posts = load_entries(CONTENT / "posts")
+        post = next(p for p in posts if p.meta["lang"] == "zh-CN")
+        neighbour = next(p for p in posts if p.meta["lang"] != "zh-CN")
+        html = render_post_page(self.site, self.home_zh, post, nxt=neighbour)
+        # The article is Chinese, so the document says so...
+        self.assertIn('<html lang="zh-CN">', html)
+        self.assertIn("信号的采样和重建", html)
+        # ...but the chrome stays English.
+        self.assertIn(">Home<", html)
+        self.assertIn(">Blog<", html)
+        self.assertIn("Back to blog", html)
+        self.assertIn("Next article", html)
+        self.assertNotIn('<span class="toc-label">首页</span>', html)
+        self.assertNotIn("返回博客", html)
+        # A flat /blog/<slug>/ page must not claim a /zh-CN/ canonical URL.
+        self.assertIn(
+            'rel="canonical" href="https://shinetyler.github.io/blog/signal-sampling-reconstruction/"',
+            html,
+        )
+
+    def test_chinese_project_keeps_english_chrome(self):
+        project = ContentEntry(
+            meta={"title": "示例项目", "lang": "zh-CN", "slug": "demo", "date": "2026-01-01"},
+            body="一段中文说明。",
+            source_path=pathlib.Path("demo.md"),
+        )
+        html = render_project_page(self.site, self.home, project)
+        self.assertIn('<html lang="zh-CN">', html)
+        self.assertIn(">Projects<", html)
+        self.assertIn("Coming soon", html)
+        self.assertNotIn('<span class="toc-label">项目</span>', html)
+        self.assertIn(
+            'rel="canonical" href="https://shinetyler.github.io/projects/demo/"',
+            html,
+        )
 
     def test_collection_page(self):
         posts = load_entries(CONTENT / "posts")

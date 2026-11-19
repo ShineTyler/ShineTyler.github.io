@@ -1,14 +1,15 @@
 """HTML rendering: page shell, headers, footers, and all page templates.
 
-Every render function takes a `lang` ("en" | "zh-CN"). UI chrome comes from
-the bilingual string tables in config.py; page content (home copy, post
-bodies) is picked per language by the build orchestration.
+UI chrome (nav, buttons, footer) is always English — see CHROME_LANG in
+config.py. An article's own language only marks the document (`<html lang>`,
+`og:locale`); it never changes the chrome.
 """
 import html
 from typing import Dict, Iterable, List, Optional
 from urllib.parse import quote
 
 from .config import (
+    CHROME_LANG,
     LANG_DEFAULT,
     OG_IMAGE_PATH,
     SITE_NAME,
@@ -56,7 +57,7 @@ def site_header(
             )
         nav_html = "\n        ".join(nav_items)
         return f"""
-    <header class="site-header masthead">
+    <header class="site-header masthead" lang="{lang}">
       <div class="masthead-row">
         <a class="brand" href="{home_href}">
           <span class="brand-wordmark">Tyler&apos;s Corner</span>
@@ -72,7 +73,7 @@ def site_header(
         nav_items.append(f'<a{current_attr} href="{href}">{html.escape(label)}</a>')
     nav_html = "\n        ".join(nav_items)
     return f"""
-    <header class="site-header">
+    <header class="site-header" lang="{lang}">
       <a class="brand" href="{home_href}">
         <span class="brand-wordmark">Tyler&apos;s Corner</span>
       </a>
@@ -85,11 +86,11 @@ def site_header(
 def site_footer(site: dict, home: dict, magazine: bool = True, lang: str = LANG_DEFAULT) -> str:
     if magazine:
         return f"""
-    <footer class="site-footer colophon" id="contact">
+    <footer class="site-footer colophon" id="contact" lang="{lang}">
       <div class="footer-row footer-row-centered"><span>&copy; <span data-year></span> {html.escape(site['owner'])} · {html.escape(site['email'])}</span></div>
     </footer>"""
     return f"""
-    <footer class="site-footer" id="contact">
+    <footer class="site-footer" id="contact" lang="{lang}">
       <div class="footer-row footer-row-centered"><span class="footer-title">{html.escape(home['footer']['closing'])}</span></div>
       <div class="footer-row footer-row-centered"><span>&copy; <span data-year></span> {html.escape(site['owner'])}</span></div>
     </footer>"""
@@ -425,7 +426,7 @@ def _pager_html(
         else '<span class="pager-empty"></span>'
     )
     return f"""
-        <nav class="article-pager" aria-label="{html.escape(t(lang, 'primary_nav'))}">
+        <nav class="article-pager" aria-label="{html.escape(t(lang, 'primary_nav'))}" lang="{lang}">
           {prev_html}
           {next_html}
         </nav>"""
@@ -439,7 +440,7 @@ def render_post_page(
     prev: Optional[ContentEntry] = None,
     nxt: Optional[ContentEntry] = None,
 ) -> str:
-    lang = post_lang(post)
+    content_lang = post_lang(post)
     title = post.meta.get("title", "Untitled")
     tags_raw = post.meta.get("tags", "")
     tags_html = ""
@@ -448,12 +449,12 @@ def render_post_page(
         tags_html = "".join(f'<span class="tag-pill">{html.escape(tag)}</span>' for tag in tags)
     body = f"""
   <div class="site-shell page-shell">
-    {site_header('blog', 2, magazine=True, lang=lang)}
+    {site_header('blog', 2, magazine=True, lang=CHROME_LANG)}
     <main>
       <article class="article-shell" data-reveal>
         <header class="article-head">
           <div class="article-topbar">
-            <a class="article-back" href="../">&larr; {html.escape(t(lang, 'back_to_blog'))}</a>
+            <a class="article-back" href="../" lang="{CHROME_LANG}">&larr; {html.escape(t(CHROME_LANG, 'back_to_blog'))}</a>
           </div>
           <div class="meta-row"><span class="meta-pill">{html.escape(post.meta.get('date', ''))}</span>{tags_html}</div>
           <h1 class="article-title">{html.escape(title)}</h1>
@@ -462,10 +463,10 @@ def render_post_page(
         <div class="article-body">
           {markdown_to_html(post.body)}
         </div>
-        {_pager_html(lang, prev, nxt)}
+        {_pager_html(CHROME_LANG, prev, nxt)}
       </article>
     </main>
-    {site_footer(site, home, magazine=True, lang=lang)}
+    {site_footer(site, home, magazine=True, lang=CHROME_LANG)}
   </div>
 """
     return shell_html(
@@ -474,10 +475,12 @@ def render_post_page(
         body,
         2,
         body_class="magazine",
-        lang=lang,
+        lang=content_lang,
         with_math="$" in post.body,
         og_type="article",
-        canonical=f"{SITE_URL}/{page_path(lang, 'blog/' + post.meta['slug'] + '/')}",
+        # Posts always live at the flat English URL, whatever language the
+        # article is written in.
+        canonical=f"{SITE_URL}/{page_path(LANG_DEFAULT, 'blog/' + post.meta['slug'] + '/')}",
     )
 
 
@@ -487,18 +490,18 @@ def render_project_page(
     project: ContentEntry,
     page_no: int = 24,
 ) -> str:
-    lang = post_lang(project)
+    content_lang = post_lang(project)
     title = project.meta.get("title", "Untitled")
     body = f"""
   <div class="site-shell page-shell">
-    {site_header('projects', 2, magazine=True, lang=lang)}
+    {site_header('projects', 2, magazine=True, lang=CHROME_LANG)}
     <main>
       <article class="article-shell" data-reveal>
         <header class="article-head">
           <div class="article-topbar">
-            <a class="article-back" href="../">&larr; {html.escape(t(lang, 'projects'))}</a>
+            <a class="article-back" href="../" lang="{CHROME_LANG}">&larr; {html.escape(t(CHROME_LANG, 'projects'))}</a>
           </div>
-          <div class="meta-row"><span class="meta-pill">{html.escape(project.meta.get('status', t(lang, 'draft_project')))}</span></div>
+          <div class="meta-row"><span class="meta-pill">{html.escape(project.meta.get('status', t(CHROME_LANG, 'draft_project')))}</span></div>
           <h1 class="article-title">{html.escape(title)}</h1>
           <p class="page-intro article-standfirst">{html.escape(project_summary(project))}</p>
         </header>
@@ -507,7 +510,7 @@ def render_project_page(
         </div>
       </article>
     </main>
-    {site_footer(site, home, magazine=True, lang=lang)}
+    {site_footer(site, home, magazine=True, lang=CHROME_LANG)}
   </div>
 """
     return shell_html(
@@ -516,10 +519,11 @@ def render_project_page(
         body,
         2,
         body_class="magazine",
-        lang=lang,
+        lang=content_lang,
         with_math="$" in project.body,
         og_type="article",
-        canonical=f"{SITE_URL}/{page_path(lang, 'projects/' + project.meta['slug'] + '/')}",
+        # Projects also always live at the flat English URL.
+        canonical=f"{SITE_URL}/{page_path(LANG_DEFAULT, 'projects/' + project.meta['slug'] + '/')}",
     )
 
 

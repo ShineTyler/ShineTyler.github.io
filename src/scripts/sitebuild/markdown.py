@@ -79,13 +79,14 @@ def markdown_to_html(markdown: str) -> str:
 
 
 def reading_time(body: str, lang: str = "en") -> str:
-    """Estimate reading time. Chinese counts CJK characters (~400/min);
-    other text counts words (~180/min)."""
+    """Estimate reading time from the text itself: CJK characters count at
+    ~400/min and other words at ~180/min, so a Chinese article still gets a
+    useful estimate on the English pages. `lang` only picks the unit string."""
     from .config import t
 
     text = strip_markdown(body)
-    if lang.startswith("zh"):
-        cjk = len(re.findall(r"[\u4e00-\u9fff]", text))
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", text))
+    if cjk:
         other_words = max(0, len(re.sub(r"[\u4e00-\u9fff]", " ", text).split()))
         minutes = max(1, round(cjk / 400 + other_words / 180))
     else:
