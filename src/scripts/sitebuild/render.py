@@ -12,6 +12,7 @@ from .config import (
     CHROME_LANG,
     LANG_DEFAULT,
     OG_IMAGE_PATH,
+    SHOW_INTRO,
     SITE_NAME,
     SITE_URL,
     page_path,
@@ -181,18 +182,11 @@ def render_post_cards(
     return "".join(cards)
 
 
-def render_home(
-    site: dict,
-    home: dict,
-    posts: List[ContentEntry],
-    lang: str = LANG_DEFAULT,
-) -> str:
-    title_html = html.escape(" ".join(home["hero"]["title_lines"]))
-    recent = posts[:4]
-    recent_cards = render_post_cards(recent, "blog/", lang) if recent else (
-        f'<div class="card-stack-empty">{html.escape(t(lang, "no_posts"))}</div>'
-    )
-    body = f"""
+def intro_overlay_html() -> str:
+    """Full-screen homepage intro, or "" when SHOW_INTRO is off."""
+    if not SHOW_INTRO:
+        return ""
+    return """
   <div class="intro-overlay" role="button" tabindex="0" aria-label="Press start to enter Tyler's blog">
     <div class="intro-overlay-backdrop"></div>
     <div class="intro-overlay-content">
@@ -205,7 +199,22 @@ def render_home(
       <span></span>
       <span></span>
     </div>
-  </div>
+  </div>"""
+
+
+def render_home(
+    site: dict,
+    home: dict,
+    posts: List[ContentEntry],
+    lang: str = LANG_DEFAULT,
+) -> str:
+    title_html = html.escape(" ".join(home["hero"]["title_lines"]))
+    recent = posts[:4]
+    recent_cards = render_post_cards(recent, "blog/", lang) if recent else (
+        f'<div class="card-stack-empty">{html.escape(t(lang, "no_posts"))}</div>'
+    )
+    body = f"""
+  {intro_overlay_html()}
   <div class="site-shell page-shell">
     {site_header('home', 0, magazine=True, lang=lang)}
     <main>

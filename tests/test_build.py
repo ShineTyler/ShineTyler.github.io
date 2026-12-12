@@ -5,6 +5,7 @@ Run with: python -m unittest discover -s tests
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src" / "scripts"))
 
@@ -230,6 +231,15 @@ class RendererTests(unittest.TestCase):
         # The old nav-duplicating ledger is gone.
         self.assertNotIn("contents-no", html)
         self.assertNotIn("masthead-vol", html)
+
+    def test_home_intro_overlay_is_optional(self):
+        posts = load_entries(CONTENT / "posts")
+        with mock.patch("sitebuild.render.SHOW_INTRO", False):
+            html = render_home(self.site, self.home, posts, lang="en")
+        self.assertNotIn("intro-overlay", html)
+        with mock.patch("sitebuild.render.SHOW_INTRO", True):
+            html = render_home(self.site, self.home, posts, lang="en")
+        self.assertIn("intro-overlay", html)
 
     def test_post_page_structure(self):
         posts = load_entries(CONTENT / "posts")

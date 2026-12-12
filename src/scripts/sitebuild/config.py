@@ -19,6 +19,10 @@ LANG_DEFAULT = "en"
 # reading-time estimate.
 CHROME_LANG = LANG_DEFAULT
 
+# Full-screen "TYLER / PRESS START" intro on the homepage. Disabled for now:
+# set to True to bring the intro back.
+SHOW_INTRO = False
+
 UI: Dict[str, Dict[str, str]] = {
     "en": {
         "home": "Home",
