@@ -61,6 +61,12 @@ Math: $x^2$ and $$y = mx + b$$
 """
 
 
+def make_entry(slug, *, lang="en", title="Test Post", body="Test body.", **meta):
+    fields = {"slug": slug, "title": title, "date": "2026-01-01", "lang": lang}
+    fields.update(meta)
+    return ContentEntry(meta=fields, body=body, source_path=pathlib.Path(f"{slug}.md"))
+
+
 class FrontMatterTests(unittest.TestCase):
     def test_parse_with_frontmatter(self):
         meta, body = parse_front_matter(SAMPLE_MD)
@@ -214,11 +220,9 @@ class RendererTests(unittest.TestCase):
         self.assertIn("colophon", html)
 
     def test_blog_index_lists_all_posts(self):
-        posts = load_entries(CONTENT / "posts")
+        posts = [make_entry("start-here"), make_entry("a-second-post")]
         html = render_blog_index(self.site, self.home, posts, lang="en")
-        # The site is English-only now, but the Chinese article stays in the
-        # blog as content — the index lists every post.
-        self.assertIn("signal-sampling-reconstruction", html)
+        self.assertIn("a-second-post", html)
         self.assertIn("start-here", html)
 
     def test_home_shows_recent_posts_instead_of_nav_ledger(self):
@@ -255,20 +259,28 @@ class RendererTests(unittest.TestCase):
         self.assertNotIn("masthead-vol", html)
 
     def test_math_post_loads_katex(self):
-        posts = load_entries(CONTENT / "posts")
-        post = next(p for p in posts if p.meta["slug"] == "signal-sampling-reconstruction")
+        post = make_entry(
+            "math-post",
+            lang="zh-CN",
+            title="带公式的文章",
+            body="行内公式 $x^2$。",
+        )
         html = render_post_page(self.site, self.home_zh, post)
         self.assertIn("katex.min.js", html)
         self.assertIn('<html lang="zh-CN">', html)
 
     def test_chinese_post_keeps_english_chrome(self):
-        posts = load_entries(CONTENT / "posts")
-        post = next(p for p in posts if p.meta["lang"] == "zh-CN")
-        neighbour = next(p for p in posts if p.meta["lang"] != "zh-CN")
+        post = make_entry(
+            "zh-post",
+            lang="zh-CN",
+            title="信号处理笔记",
+            body="中文正文。",
+        )
+        neighbour = make_entry("next-post", title="Next post")
         html = render_post_page(self.site, self.home_zh, post, nxt=neighbour)
         # The article is Chinese, so the document says so...
         self.assertIn('<html lang="zh-CN">', html)
-        self.assertIn("信号的采样和重建", html)
+        self.assertIn("信号处理笔记", html)
         # ...but the chrome stays English.
         self.assertIn(">Home<", html)
         self.assertIn(">Blog<", html)
@@ -278,7 +290,7 @@ class RendererTests(unittest.TestCase):
         self.assertNotIn("返回博客", html)
         # A flat /blog/<slug>/ page must not claim a /zh-CN/ canonical URL.
         self.assertIn(
-            'rel="canonical" href="https://shinetyler.github.io/blog/signal-sampling-reconstruction/"',
+            'rel="canonical" href="https://shinetyler.github.io/blog/zh-post/"',
             html,
         )
 
